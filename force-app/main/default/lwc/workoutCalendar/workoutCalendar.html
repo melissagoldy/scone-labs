@@ -3,49 +3,47 @@
         <header class="hero">
             <p class="eyebrow">SCONE LABS · MOVE WITH PURPOSE</p>
             <h1>12-Week Workout Calendar</h1>
-            <p>November 16, 2026 – February 7, 2027 · Workout A / Workout B</p>
+            <p>Plan around real life. Completed workouts stay on the date you actually logged.</p>
         </header>
 
         <div class="toolbar">
             <lightning-button-icon icon-name="utility:chevronleft" alternative-text="Previous month" onclick={previousMonth} disabled={isFirstMonth}></lightning-button-icon>
             <h2>{monthLabel}</h2>
             <lightning-button-icon icon-name="utility:chevronright" alternative-text="Next month" onclick={nextMonth} disabled={isLastMonth}></lightning-button-icon>
-            <lightning-button label="Refresh progress" icon-name="utility:refresh" onclick={handleRefresh} disabled={loading}></lightning-button>
+            <lightning-button label="Refresh" icon-name="utility:refresh" onclick={handleRefresh} disabled={loading}></lightning-button>
         </div>
-
         <div class="legend">
-            <span class="legend-a">A · Full Body A</span>
-            <span class="legend-b">B · Full Body B</span>
-            <span>✓ Completed</span>
-            <span>Friday optional in weeks 1–2</span>
+            <span><span class="legend-key planned-key"></span> Planned, movable</span>
+            <span><span class="legend-key done-key"></span> Completed on actual date</span>
+            <span>Click + Plan on any day. Tap a planned workout to move or remove it.</span>
         </div>
-
-        <template if:true={errorMessage}>
-            <div class="error" role="alert">{errorMessage}</div>
-        </template>
-        <template if:true={loading}>
-            <lightning-spinner alternative-text="Loading workout progress" size="small"></lightning-spinner>
-        </template>
-
-        <div class="calendar-grid" role="table" aria-label="Workout schedule">
+        <template if:true={errorMessage}><div class="error" role="alert">{errorMessage}</div></template>
+        <template if:true={loading}><lightning-spinner alternative-text="Refreshing calendar" size="small"></lightning-spinner></template>
+        <div class="calendar-grid" role="table" aria-label="Editable workout calendar">
             <template for:each={weekdays} for:item="weekday">
                 <div key={weekday} class="weekday" role="columnheader">{weekday}</div>
             </template>
             <template for:each={calendarCells} for:item="cell">
                 <div key={cell.key} class={cell.className} role="cell">
                     <template if:false={cell.isBlank}>
-                        <span class="number">{cell.day}</span>
-                        <template if:true={cell.isWorkout}>
-                            <span class="workout-name">Workout {cell.workout}</span>
-<a href="/lightning/n/My_Workouts"
-   class="slds-text-link"
-   title="Open My Workouts to start or resume this workout">
-    Open My Workouts
-</a>
-                            <span class="status">{cell.statusLabel}</span>
+                        <div class="day-heading">
+                            <span class="number">{cell.day}</span>
+                            <button type="button" class="add-plan" data-date={cell.date} onclick={openNewPlan} title="Plan a workout on this date">+ Plan</button>
+                        </div>
+                        <template for:each={cell.planned} for:item="plan">
+                            <div key={plan.id} class={plan.cssClass}>
+                                <template if:true={plan.canEdit}>
+                                    <button type="button" class="plan-button" data-id={plan.id} onclick={openEditPlan} title="Move or change this planned workout">
+                                        {plan.title} · Planned <span class="edit-cue">Edit</span>
+                                    </button>
+                                </template>
+                                <template if:false={plan.canEdit}><span>{plan.title} · Linked</span></template>
+                            </div>
                         </template>
-                        <template if:true={cell.otherLogged}>
-                            <span class="extra">Another workout logged ✓</span>
+                        <template for:each={cell.completed} for:item="session">
+                            <div key={session.id} class={session.cssClass}>
+                                {session.title} · Completed &#10003;
+                            </div>
                         </template>
                     </template>
                 </div>
@@ -53,7 +51,26 @@
         </div>
         <footer>
             <strong>{completedCount} A/B workouts completed</strong>
-            <p>Start, resume, and finish workouts from the <strong>My Workouts</strong> tab. Refresh here to see new checkmarks.</p>
+            <p>Workout history appears on the actual performed date. Planning is separate from logging. <a href={myWorkoutsUrl}>Open My Workouts</a> to start, resume, or finish a session.</p>
         </footer>
     </section>
+
+    <template if:true={editorOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-label={editorTitle} class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header"><h2 class="slds-modal__title slds-hyphenate">{editorTitle}</h2></header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <lightning-combobox label="Workout" value={editorTemplate} options={templateOptions} onchange={handleTemplateChange} required></lightning-combobox>
+                    <lightning-input type="date" label="Planned date" value={editorDate} onchange={handleDateChange} required></lightning-input>
+                    <p class="slds-m-top_small help-text">Planning does not create or change a workout session. Completed sessions stay on their actual logged dates.</p>
+                </div>
+                <footer class="slds-modal__footer editor-footer">
+                    <template if:true={editorId}><lightning-button label="Remove plan" variant="destructive-text" onclick={removePlan} disabled={saving}></lightning-button></template>
+                    <lightning-button label="Cancel" onclick={closeEditor} disabled={saving}></lightning-button>
+                    <lightning-button label="Save plan" variant="brand" onclick={saveEditor} disabled={saving}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
 </template>
